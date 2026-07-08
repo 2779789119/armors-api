@@ -71,17 +71,77 @@ if (ArmorSetAPI.setExists("my_armor_set")) {
 }
 ```
 
+## 代码注册默认套装
+
+通过 `ArmorSetDefaults` 在模组代码中内置默认套装组合。首次启动时自动生成 JSON 配置文件，之后系统始终从 JSON 读取，玩家可手动修改 JSON 来调整套装规则（已存在的 JSON 不会被覆盖）。
+
+```java
+import com.armors_api.api.ArmorSetDefaults;
+import com.armors_api.model.ArmorSet.ArmorSlot;
+
+// 方式一：Builder 链式调用（推荐）
+ArmorSetDefaults.register(
+    ArmorSetDefaults.builder()
+        .helmet("minecraft:diamond_helmet")
+        .chestplate("minecraft:diamond_chestplate")
+        .leggings("minecraft:diamond_leggings")
+        .boots("minecraft:diamond_boots")
+        .build("my_diamond_set")
+);
+
+// 方式二：Builder 多材质支持
+ArmorSetDefaults.register(
+    ArmorSetDefaults.builder()
+        .helmet("minecraft:diamond_helmet", "minecraft:netherite_helmet")
+        .chestplate("minecraft:diamond_chestplate", "minecraft:netherite_chestplate")
+        .leggings("minecraft:diamond_leggings", "minecraft:netherite_leggings")
+        .boots("minecraft:diamond_boots", "minecraft:netherite_boots")
+        .build("tiered_set")
+);
+
+// 方式三：直接传入 ArmorSet 对象
+ArmorSet set = new ArmorSet("custom_set");
+set.addToSlot(ArmorSlot.HELMET, "minecraft:iron_helmet");
+set.addToSlot(ArmorSlot.CHESTPLATE, "minecraft:iron_chestplate");
+ArmorSetDefaults.register(set);
+```
+
+> **注意**：`ArmorSetDefaults.register()` 应在模组初始化阶段（如 `@Mod` 构造函数或 `FMLCommonSetupEvent`）调用，确保在服务端加载配置之前完成注册。
+
 ## KubeJS 集成
 
-在 `server_scripts` 中使用：
+在 `startup_scripts` 或 `server_scripts` 中使用：
 
 ```javascript
+// 注册默认套装（需在 startup_scripts 中调用，确保在服务端加载配置前执行）
+let ArmorSetDefaults = Java.loadClass('com.armors_api.api.ArmorSetDefaults')
+
+// 方式一：Builder 链式调用
+ArmorSetDefaults.register(
+    ArmorSetDefaults.builder()
+        .helmet('minecraft:diamond_helmet')
+        .chestplate('minecraft:diamond_chestplate')
+        .leggings('minecraft:diamond_leggings')
+        .boots('minecraft:diamond_boots')
+        .build('my_diamond_set')
+)
+
+// 方式二：多材质混合
+ArmorSetDefaults.register(
+    ArmorSetDefaults.builder()
+        .helmet('minecraft:diamond_helmet', 'minecraft:netherite_helmet')
+        .chestplate('minecraft:diamond_chestplate', 'minecraft:netherite_chestplate')
+        .leggings('minecraft:diamond_leggings', 'minecraft:netherite_leggings')
+        .boots('minecraft:diamond_boots', 'minecraft:netherite_boots')
+        .build('tiered_set')
+)
+
+// 查询套装穿戴状态（server_scripts）
 ServerEvents.tick(event => {
     const { player } = event
     if (player && player.age % 20 === 0) {
-        // 反射调用 API
         let ArmorSetAPI = Java.loadClass('com.armors_api.api.ArmorSetAPI')
-        if (ArmorSetAPI.isWearingSet(player, 'my_armor_set')) {
+        if (ArmorSetAPI.isWearingSet(player, 'my_diamond_set')) {
             player.potionEffects.add('minecraft:speed', 20 * 5, 0, false, true)
         }
     }

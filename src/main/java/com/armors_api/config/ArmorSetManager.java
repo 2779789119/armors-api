@@ -1,5 +1,6 @@
 package com.armors_api.config;
 
+import com.armors_api.api.ArmorSetDefaults;
 import com.armors_api.model.ArmorSet;
 import com.armors_api.model.ArmorSet.ArmorSlot;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +40,9 @@ public class ArmorSetManager {
             throw new RuntimeException("无法创建 config/armors_api 目录", e);
         }
 
+        // 将代码中注册的默认套装生成为 JSON 配置文件（仅当文件不存在时）
+        generateDefaults();
+
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(CONFIG_DIR, "*.json")) {
             for (Path path : stream) {
                 try {
@@ -68,6 +72,26 @@ public class ArmorSetManager {
         }
 
         System.out.println("[ArmorsAPI] 共加载 " + ARMOR_SETS.size() + " 个护甲套装");
+    }
+
+    /**
+     * 将 {@link ArmorSetDefaults} 中注册的默认套装生成为 JSON 配置文件。
+     * 仅当对应 JSON 文件尚不存在时才会生成，已存在的文件不会被覆盖，
+     * 以此保证玩家手动修改的配置不会丢失。
+     */
+    private static void generateDefaults() {
+        for (ArmorSet defaultSet : ArmorSetDefaults.getAllDefaults()) {
+            Path filePath = CONFIG_DIR.resolve(defaultSet.getId() + ".json");
+            if (Files.exists(filePath)) {
+                continue; // 已存在，不覆盖玩家的修改
+            }
+            try {
+                Files.writeString(filePath, defaultSet.toJson(), StandardCharsets.UTF_8);
+                System.out.println("[ArmorsAPI] 已生成默认套装配置: " + defaultSet.getId());
+            } catch (IOException e) {
+                System.err.println("[ArmorsAPI] 生成默认配置失败: " + defaultSet.getId() + " - " + e.getMessage());
+            }
+        }
     }
 
     /**
